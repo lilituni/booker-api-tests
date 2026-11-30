@@ -10,11 +10,12 @@ It shows how I set up a maintainable test framework from scratch: a reusable API
 
 | Area | What is checked | Where |
 |---|---|---|
-| **Smoke** | The API is up, a booking can be created, and it reads back correctly | marker `smoke` |
+| **Smoke** | The API is up, login works, a booking can be created, and it reads back correctly | marker `smoke` |
 | **Create** | Returns a positive booking ID and the data that was sent | `tests/test_booking_crud.py` |
 | **Read** | A created booking reads back unchanged; an unknown ID returns 404 | `tests/test_booking_crud.py` |
 | **Update** | With a valid token, the response **and the saved data** change. Without a token or with an invalid one: 403, and the saved data stays unchanged | `tests/test_booking_crud.py` |
 | **Delete** | With a valid token, the booking is gone (404). Without a token or with an invalid one: 403, and the booking still exists | `tests/test_booking_crud.py` |
+| **Auth** | Valid login returns a token. Invalid credentials (6 cases: empty, wrong username, wrong password, combinations) return no token; the 401 check is a known bug (`xfail`) | `tests/test_auth.py` |
 | **Framework** | Unit tests for the retry decorator: retries until success, raises after the last attempt, doesn't retry unexpected errors | `tests/test_retry.py` |
 
 ## Design
@@ -66,13 +67,15 @@ GitHub Actions runs the full suite on every push and pull request (`.github/work
 **Bug 1**
 - **Found:** a CI run without the password secret still got `200 OK` from `POST /auth`.
 - **Test:** `tests/test_auth.py`: the no-token check must pass; the 401 check is marked `xfail` (strict) until the bug is fixed.
+
 ### Observations
 
 Not bugs, but different from common REST conventions:
 
 | Request | Convention | Actual |
 |---|---|---|
-| `DELETE /booking/{id}` | 200 OK or 204 No Content | 201 Created |
+| `DELETE /booking/{id}` with a valid token | 200 OK or 204 No Content | 201 Created |
+| `PUT` / `DELETE /booking/{id}` without a token | 401 Unauthorized | 403 Forbidden |
 | `POST /booking` | 201 Created | 200 OK |
 
 ## Out of scope
@@ -89,7 +92,7 @@ Restful Booker is a shared public practice API, so some important kinds of testi
 
 ## Roadmap
 
-- [ ] Auth tests: valid login, wrong password, missing or invalid token on protected endpoints
+- [x] Auth tests: valid login, wrong password, missing or invalid token on protected endpoints
 - [ ] Parametrized validation tests for invalid booking data
 - [ ] `Content-Type` header checks
 - [ ] Response schema validation with pydantic
