@@ -63,8 +63,9 @@ GitHub Actions runs the full suite on every push and pull request (`.github/work
 |---|---|---|---|---|
 | 1 | `POST /auth` with a wrong password | 401 Unauthorized | 200 OK with `{"reason": "Bad credentials"}` | A client that checks only the status code treats a failed login as a success |
 
-Bug 1 was caught because the `auth_token` fixture checks that a token is actually returned, not only the status code.
-
+**Bug 1**
+- **Found:** a CI run without the password secret still got `200 OK` from `POST /auth`.
+- **Test:** `tests/test_auth.py`: the no-token check must pass; the 401 check is marked `xfail` (strict) until the bug is fixed.
 ### Observations
 
 Not bugs, but different from common REST conventions:
