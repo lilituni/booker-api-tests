@@ -16,6 +16,7 @@ It shows how I set up a maintainable test framework from scratch: a reusable API
 | **Update** | With a valid token, the response **and the saved data** change. Without a token or with an invalid one: 403, and the saved data stays unchanged | `tests/test_booking_crud.py` |
 | **Delete** | With a valid token, the booking is gone (404). Without a token or with an invalid one: 403, and the booking still exists | `tests/test_booking_crud.py` |
 | **Auth** | Valid login returns a token. Invalid credentials (6 cases: empty, wrong username, wrong password, combinations) return no token; the 401 check is a known bug (`xfail`) | `tests/test_auth.py` |
+| **Validation** | Invalid values, missing fields and invalid dates must be rejected with 400 (currently known bugs, marked `xfail`). Valid edge values (a hyphenated name, an apostrophe, a zero price) must be accepted and stored unchanged | `tests/test_booking_validation.py` |
 | **Framework** | Unit tests for the retry decorator: retries until success, raises after the last attempt, doesn't retry unexpected errors | `tests/test_retry.py` |
 
 ## Design
@@ -31,7 +32,7 @@ utils/retry.py              Retry decorator (unit-tested, not applied to API cal
 - **One API client.** If the API changes, it is fixed in one place, not in every test.
 - **Factory fixture for cleanup.** Every booking a test creates goes through `create_booking`, which records its ID and deletes it after the test, even if the test fails. `booking` gives tests a ready-made booking through the same factory.
 - **Session-scoped client and token.** Created once per run, which keeps the suite fast. Bookings are function-scoped, so tests never share data.
-- **Unique test data.** `valid_booking(**overrides)` builds valid data with a unique name; tests override only the fields they care about.
+- **Unique test data.** `valid_booking(**overrides)` builds valid data with a unique name; tests override only the fields they care about. Check-in and check-out dates are relative to today, so the data never goes stale.
 - **Stored state, not just responses.** After update and delete calls, tests read the booking back to check what was actually saved.
 - **Own data only.** The API is public and resets regularly, so tests create the data they need and never rely on existing records.
 - **No secrets in the repo.** Credentials come from environment variables or a local `.env` file, which is git-ignored.
@@ -63,10 +64,25 @@ GitHub Actions runs the full suite on every push and pull request (`.github/work
 | # | Request | Expected | Actual | Impact |
 |---|---|---|---|---|
 | 1 | `POST /auth` with a wrong password | 401 Unauthorized | 200 OK with `{"reason": "Bad credentials"}` | A client that checks only the status code treats a failed login as a success |
+| 2 | `POST /booking` with invalid data | 400 Bad Request | 200 OK, and the booking is created | Invalid data is stored: empty names, negative or text prices, impossible or wrongly formatted dates, checkout before checkin |
+| 3 | `POST /booking` with a missing field or a null value | 400 Bad Request | 500 Internal Server Error | The server crashes on bad input instead of telling the client what is wrong |
+| 4 | `POST /booking` with a decimal price | The price is stored as sent (or 400, if decimals aren't allowed) | 200 OK, and the price is silently truncated: `0.4` → `0`, `0.6` → `0` | Data is changed without any error, so nobody notices |
 
 **Bug 1**
 - **Found:** a CI run without the password secret still got `200 OK` from `POST /auth`.
 - **Test:** `tests/test_auth.py`: the no-token check must pass; the 401 check is marked `xfail` (strict) until the bug is fixed.
+
+**Bug 2**
+- **Found:** the parametrized validation tests. 13 invalid inputs are accepted with `200 OK`: empty first or last name, a negative price, a price as text, and empty, impossible or wrongly formatted dates, including checkout before checkin.
+- **Test:** `tests/test_booking_validation.py`: each case expects 400 and is marked `xfail` (strict) until the bug is fixed.
+
+**Bug 3**
+- **Found:** the validation tests. A missing required field (first name, last name, price, deposit, booking dates, check-in or check-out) or a null `depositpaid` returns `500 Internal Server Error`.
+- **Test:** `tests/test_booking_validation.py`: each case expects 400 and is marked `xfail` (strict).
+
+**Bug 4**
+- **Found:** a positive edge-value test that checks the **stored** booking, not only the status code. A price of `0.4` came back as `0`. A follow-up check with `0.6` also returned `0`, so the API truncates rather than rounds.
+- **Test:** `tests/test_booking_validation.py`, case `fraction_totalprice`: marked `xfail` (strict).
 
 ### Observations
 
@@ -93,10 +109,11 @@ Restful Booker is a shared public practice API, so some important kinds of testi
 ## Roadmap
 
 - [x] Auth tests: valid login, wrong password, missing or invalid token on protected endpoints
-- [ ] Parametrized validation tests for invalid booking data
+- [x] Parametrized validation tests for invalid booking data
 - [ ] `Content-Type` header checks
 - [ ] Response schema validation with pydantic
 - [ ] Idempotency: deleting the same booking twice
 - [ ] Filtering with query parameters
 - [ ] Invalid payload handling (malformed JSON, wrong content type)
 - [ ] Response time checks
+- [ ] Security: very long strings and injection-style input in text fields (e.g. `additionalneeds`)
