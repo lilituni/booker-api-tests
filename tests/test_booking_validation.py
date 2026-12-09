@@ -1,6 +1,6 @@
 import pytest
 
-from data.bookings import valid_booking
+from data.bookings import valid_booking, future_date
 
 ACCEPTS_INVALID = pytest.mark.xfail(
     reason="Bug 2: invalid data is accepted (200)", strict=True
@@ -9,12 +9,22 @@ SERVER_ERROR = pytest.mark.xfail(
     reason="Bug 3: returns 500 instead of 400", strict=True
 )
 
+
 positive_edge_values = pytest.mark.parametrize(
     "override",
     [
-        pytest.param({"firstname": "Anna-Maria"}, id="symbol_firstname"),
-        pytest.param({"lastname": "O'Conor"}, id="symbol_lastname"),
+        pytest.param({"firstname": "Anna-Maria"}, id="hyphenated_firstname"),
+        pytest.param({"lastname": "O'Conor"}, id="apostrophe_lastname"),
         pytest.param({"totalprice": 0}, id="zero_totalprice"),
+        pytest.param({"depositpaid": False}, id="depositpaid_false"),
+        pytest.param(
+            {"bookingdates": {"checkin": future_date(10), "checkout": future_date(10)}},
+            id="same_day_booking",
+        ),
+        pytest.param(
+            {"bookingdates": {"checkin": future_date(10), "checkout": future_date(11)}},
+            id="one_night_stay",
+        ),
         pytest.param(
             {"totalprice": 0.6},
             id="fraction_totalprice",
@@ -44,26 +54,11 @@ invalid_values = pytest.mark.parametrize(
 missing_fields = pytest.mark.parametrize(
     "field",
     [
-        pytest.param(
-            "firstname",
-            id="no_firstname",
-        ),
-        pytest.param(
-            "lastname",
-            id="no_lastname",
-        ),
-        pytest.param(
-            "totalprice",
-            id="no_totalprice",
-        ),
-        pytest.param(
-            "depositpaid",
-            id="no_depositpaid",
-        ),
-        pytest.param(
-            "bookingdates",
-            id="no_bookingdates",
-        ),
+        pytest.param("firstname", id="no_firstname"),
+        pytest.param("lastname", id="no_lastname"),
+        pytest.param("totalprice", id="no_totalprice"),
+        pytest.param("depositpaid", id="no_depositpaid"),
+        pytest.param("bookingdates", id="no_bookingdates"),
     ],
 )
 
@@ -165,3 +160,25 @@ def test_create_booking_with_invalid_dates_is_rejected(create_booking, override)
     response = create_booking(invalid_data)
     assert response.status_code == 400
     assert "bookingid" not in response.text, "Invalid booking is created!"
+
+
+def test_create_booking_with_unknown_field_does_not_store_it(create_booking):
+    invalid_data = valid_booking(unknown_field="123")
+    response = create_booking(invalid_data)
+    assert response.status_code in (200, 400), response.text
+    if response.ok:
+        assert (
+            "unknown_field" not in response.json()["booking"]
+        ), "Unknown field is created!"
+
+
+def test_create_booking_with_no_additionalneeds_is_accepted(create_booking):
+    data = valid_booking()
+    del data["additionalneeds"]
+    response = create_booking(data)
+    assert response.status_code == 200
+    body = response.json()
+    assert isinstance(body["bookingid"], int) and body["bookingid"] > 0
+    assert (
+        body.get("booking") == data
+    ), f"Expected booking data {data}, got {body.get('booking')}"
