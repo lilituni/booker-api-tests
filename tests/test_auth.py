@@ -25,21 +25,23 @@ invalid_credentials = pytest.mark.parametrize(
 @pytest.mark.xfail(
     reason="Bug 1: returns 200 with 'Bad credentials' instead of 401", strict=True
 )
-def test_auth_with_invalid_credentials_returns_401(client, username, password):
-    response = client.auth(username, password)
+def test_auth_with_invalid_credentials_returns_401(auth_client, username, password):
+    response = auth_client.auth(username, password)
     assert response.status_code == 401
 
 
 @invalid_credentials
-def test_auth_with_invalid_credentials_returns_no_token(client, username, password):
-    response = client.auth(username, password)
+def test_auth_with_invalid_credentials_returns_no_token(
+    auth_client, username, password
+):
+    response = auth_client.auth(username, password)
     token = response.json().get("token")
     assert not token, "A token was returned for invalid credentials!"
 
 
 @pytest.mark.smoke
-def test_auth_with_valid_credentials_returns_token(client):
-    response = client.auth(BOOKER_USERNAME, BOOKER_PASSWORD)
+def test_auth_with_valid_credentials_returns_token(auth_client):
+    response = auth_client.auth(BOOKER_USERNAME, BOOKER_PASSWORD)
     assert response.status_code == 200
     token = response.json().get("token")
     assert token, "Token is empty in the response"

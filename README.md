@@ -22,16 +22,18 @@ It shows how I set up a maintainable test framework from scratch: a reusable API
 ## Design
 
 ```
-clients/booking_client.py   How to call the API (tests never call requests directly)
+clients/base_client.py      Shared request logic: session, URLs, auth headers
+clients/auth_client.py      Login endpoint (/auth)
+clients/booking_client.py   Booking endpoints (/booking)
 data/bookings.py            Test data builder and the Booking class
 conftest.py                 Fixtures: setup and cleanup
 tests/                      What to check
 utils/retry.py              Retry decorator (unit-tested, not applied to API calls yet)
 ```
 
-- **One API client.** If the API changes, it is fixed in one place, not in every test.
+- **A base client and one client per endpoint group.** `BaseClient` holds the shared request logic, and every request goes through one method, `_request()`, so behavior like logging can be added in one place. `AuthClient` and `BookingClient` inherit from it and only list their endpoints. Tests never call `requests` directly, so an API change is fixed in one place.
 - **Factory fixture for cleanup.** Every booking a test creates goes through `create_booking`, which records its ID and deletes it after the test, even if the test fails. `booking` gives tests a ready-made booking through the same factory.
-- **Session-scoped client and token.** Created once per run, which keeps the suite fast. Bookings are function-scoped, so tests never share data.
+- **Session-scoped clients and token.** Created once per run, which keeps the suite fast. Bookings are function-scoped, so tests never share data.
 - **Unique test data.** `valid_booking(**overrides)` builds valid data with a unique name; tests override only the fields they care about. Check-in and check-out dates are relative to today, so the data never goes stale.
 - **Stored state, not just responses.** After update and delete calls, tests read the booking back to check what was actually saved.
 - **Own data only.** The API is public and resets regularly, so tests create the data they need and never rely on existing records.
@@ -126,7 +128,7 @@ Restful Booker is a shared public practice API, so some important kinds of testi
 - [x] Auth tests: valid login, wrong password, missing or invalid token on protected endpoints
 - [x] Parametrized validation tests for invalid booking data
 - [x] More valid edge cases: `depositpaid: false`, a one-night stay, no `additionalneeds`
-- [ ] Base API client class: shared session, URL building and auth headers, with `BookingClient` inheriting from it
+- [x] Base API client class: shared session, URL building and auth headers, with `AuthClient` and `BookingClient` inheriting from it
 - [ ] Logging decorator on client methods: HTTP method, URL, status code and time taken
 - [ ] `Content-Type` header checks
 - [ ] Response schema validation with pydantic
