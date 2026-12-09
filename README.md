@@ -37,6 +37,8 @@ utils/retry.py              Retry decorator (unit-tested, not applied to API cal
 - **Own data only.** The API is public and resets regularly, so tests create the data they need and never rely on existing records.
 - **No secrets in the repo.** Credentials come from environment variables or a local `.env` file, which is git-ignored.
 
+The reasoning behind each of these choices is in [DECISIONS.md](DECISIONS.md).
+
 ## How to run
 
 ```bash
@@ -54,6 +56,8 @@ Set `BOOKER_PASSWORD` in `.env` to the demo password from the Restful Booker doc
 pytest -v            # full suite
 pytest -m smoke      # smoke tests only
 ```
+
+**Expected result:** every test either passes or is reported as `xfailed`. The `xfailed` tests are the known bugs listed under [Bugs found](#bugs-found); they are strict, so if a bug is ever fixed, the test is reported as a failure (`XPASS`) as a reminder to remove the mark. Any other failure means the API's behavior has changed.
 
 ## CI
 
@@ -94,6 +98,15 @@ Not bugs, but different from common REST conventions:
 | `PUT` / `DELETE /booking/{id}` without a token | 401 Unauthorized | 403 Forbidden |
 | `POST /booking` | 201 Created | 200 OK |
 
+### Open questions
+
+Rules the API documentation doesn't specify. The tests treat these as valid, but on a real project I would confirm them with the product owner:
+
+| Question | Current behavior | Covered by |
+|---|---|---|
+| Is a total price of `0` allowed (a free booking)? | Accepted and stored | `zero_totalprice` (positive edge case) |
+| Are decimal prices allowed? | Accepted, but the decimal part is lost (Bug 4) | `fraction_totalprice` |
+
 ## Out of scope
 
 Restful Booker is a shared public practice API, so some important kinds of testing are not possible or not responsible here:
@@ -110,10 +123,15 @@ Restful Booker is a shared public practice API, so some important kinds of testi
 
 - [x] Auth tests: valid login, wrong password, missing or invalid token on protected endpoints
 - [x] Parametrized validation tests for invalid booking data
+- [ ] More valid edge cases: `depositpaid: false`, a one-night stay, no `additionalneeds`
+- [ ] Base API client class: shared session, URL building and auth headers, with `BookingClient` inheriting from it
+- [ ] Logging decorator on client methods: HTTP method, URL, status code and time taken
 - [ ] `Content-Type` header checks
 - [ ] Response schema validation with pydantic
+- [ ] Partial update with `PATCH`: only the fields sent are changed
 - [ ] Idempotency: deleting the same booking twice
 - [ ] Filtering with query parameters
 - [ ] Invalid payload handling (malformed JSON, wrong content type)
 - [ ] Response time checks
 - [ ] Security: very long strings and injection-style input in text fields (e.g. `additionalneeds`)
+- [ ] Stricter pytest settings (`--strict-markers`, `xfail_strict`) and linting with ruff in CI
