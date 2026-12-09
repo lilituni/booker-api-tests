@@ -17,6 +17,7 @@ It shows how I set up a maintainable test framework from scratch: a reusable API
 | **Delete** | With a valid token, the booking is gone (404). Without a token or with an invalid one: 403, and the booking still exists | `tests/test_booking_crud.py` |
 | **Auth** | Valid login returns a token. Invalid credentials (6 cases: empty, wrong username, wrong password, combinations) return no token; the 401 check is a known bug (`xfail`) | `tests/test_auth.py` |
 | **Validation** | Invalid values, missing fields and invalid dates must be rejected with 400 (currently known bugs, marked `xfail`). Valid edge values must be accepted and stored unchanged: a hyphenated name, an apostrophe, a zero price, `depositpaid: false`, a same-day and a one-night stay, and a missing optional field. An unknown field must not be stored | `tests/test_booking_validation.py` |
+| **Headers** | Every endpoint that returns a JSON body (get list, get one, create, update, login, failed login) labels it `Content-Type: application/json`. Error responses are pinned as plain text (an observation) | `tests/test_headers.py` |
 | **Framework** | Unit tests for the retry decorator: retries until success, raises after the last attempt, doesn't retry unexpected errors. Unit tests for the logging decorator: a request is logged with its method, URL and status; a failed request is logged as a warning and the error is re-raised | `tests/test_retry.py`, `tests/test_log_request.py` |
 
 ## Design
@@ -95,13 +96,14 @@ GitHub Actions runs the full suite on every push and pull request (`.github/work
 
 ### Observations
 
-Not bugs, but different from common REST conventions:
+Not bugs, but different from common REST conventions. Each one is pinned by a test that asserts the current behavior, so a change is noticed:
 
-| Request | Convention | Actual |
-|---|---|---|
-| `DELETE /booking/{id}` with a valid token | 200 OK or 204 No Content | 201 Created |
-| `PUT` / `DELETE /booking/{id}` without a token | 401 Unauthorized | 403 Forbidden |
-| `POST /booking` | 201 Created | 200 OK |
+| Request | Convention | Actual | Pinned by |
+|---|---|---|---|
+| `DELETE /booking/{id}` with a valid token | 200 OK or 204 No Content | 201 Created | `test_delete_booking_removes_booking` |
+| `PUT` / `DELETE /booking/{id}` without a token | 401 Unauthorized | 403 Forbidden | `test_update_booking_without_token_is_denied`, `test_delete_booking_without_token_is_denied` |
+| `POST /booking` | 201 Created | 200 OK | `test_create_booking_returns_id_and_sent_data` |
+| Error responses (`404` for an unknown booking, `403` with an invalid token) | A JSON body, labeled `application/json` | Plain text, `text/plain` | `test_not_found_response_is_plain_text`, `test_forbidden_response_is_plain_text` |
 
 ### Open questions
 
@@ -133,7 +135,7 @@ Restful Booker is a shared public practice API, so some important kinds of testi
 - [x] More valid edge cases: `depositpaid: false`, a one-night stay, no `additionalneeds`
 - [x] Base API client class: shared session, URL building and auth headers, with `AuthClient` and `BookingClient` inheriting from it
 - [x] Logging decorator on every request: HTTP method, URL, status code and time taken
-- [ ] `Content-Type` header checks
+- [x] `Content-Type` header checks
 - [ ] Response schema validation with pydantic
 - [ ] Partial update with `PATCH`: only the fields sent are changed
 - [ ] Idempotency: deleting the same booking twice

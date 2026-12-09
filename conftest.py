@@ -1,6 +1,9 @@
 from collections.abc import Callable, Iterator
 
 import pytest
+
+pytest.register_assert_rewrite("utils.assertions")
+
 import requests
 
 from config import BOOKER_BASE_URL, BOOKER_USERNAME, BOOKER_PASSWORD
