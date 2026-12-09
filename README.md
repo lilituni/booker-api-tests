@@ -17,7 +17,7 @@ It shows how I set up a maintainable test framework from scratch: a reusable API
 | **Delete** | With a valid token, the booking is gone (404). Without a token or with an invalid one: 403, and the booking still exists | `tests/test_booking_crud.py` |
 | **Auth** | Valid login returns a token. Invalid credentials (6 cases: empty, wrong username, wrong password, combinations) return no token; the 401 check is a known bug (`xfail`) | `tests/test_auth.py` |
 | **Validation** | Invalid values, missing fields and invalid dates must be rejected with 400 (currently known bugs, marked `xfail`). Valid edge values must be accepted and stored unchanged: a hyphenated name, an apostrophe, a zero price, `depositpaid: false`, a same-day and a one-night stay, and a missing optional field. An unknown field must not be stored | `tests/test_booking_validation.py` |
-| **Framework** | Unit tests for the retry decorator: retries until success, raises after the last attempt, doesn't retry unexpected errors | `tests/test_retry.py` |
+| **Framework** | Unit tests for the retry decorator: retries until success, raises after the last attempt, doesn't retry unexpected errors. Unit tests for the logging decorator: a request is logged with its method, URL and status; a failed request is logged as a warning and the error is re-raised | `tests/test_retry.py`, `tests/test_log_request.py` |
 
 ## Design
 
@@ -28,10 +28,12 @@ clients/booking_client.py   Booking endpoints (/booking)
 data/bookings.py            Test data builder and the Booking class
 conftest.py                 Fixtures: setup and cleanup
 tests/                      What to check
+utils/log_request.py        Logging decorator: method, URL, status and time of every request
 utils/retry.py              Retry decorator (unit-tested, not applied to API calls yet)
 ```
 
 - **A base client and one client per endpoint group.** `BaseClient` holds the shared request logic, and every request goes through one method, `_request()`, so behavior like logging can be added in one place. `AuthClient` and `BookingClient` inherit from it and only list their endpoints. Tests never call `requests` directly, so an API change is fixed in one place.
+- **Every request is logged.** `@log_request` wraps `_request()` and logs the HTTP method, URL, status code and time taken, using Python's `logging` module. pytest shows these logs for failing tests, so a CI failure can be investigated without rerunning it. Request bodies and headers are never logged, so passwords and tokens stay out of the logs.
 - **Factory fixture for cleanup.** Every booking a test creates goes through `create_booking`, which records its ID and deletes it after the test, even if the test fails. `booking` gives tests a ready-made booking through the same factory.
 - **Session-scoped clients and token.** Created once per run, which keeps the suite fast. Bookings are function-scoped, so tests never share data.
 - **Unique test data.** `valid_booking(**overrides)` builds valid data with a unique name; tests override only the fields they care about. Check-in and check-out dates are relative to today, so the data never goes stale.
@@ -57,6 +59,7 @@ Set `BOOKER_PASSWORD` in `.env` to the demo password from the Restful Booker doc
 ```bash
 pytest -v            # full suite
 pytest -m smoke      # smoke tests only
+pytest --log-cli-level=INFO   # show every request live
 ```
 
 **Expected result:** every test either passes or is reported as `xfailed`. The `xfailed` tests are the known bugs listed under [Bugs found](#bugs-found); they are strict, so if a bug is ever fixed, the test is reported as a failure (`XPASS`) as a reminder to remove the mark. Any other failure means the API's behavior has changed.
@@ -129,7 +132,7 @@ Restful Booker is a shared public practice API, so some important kinds of testi
 - [x] Parametrized validation tests for invalid booking data
 - [x] More valid edge cases: `depositpaid: false`, a one-night stay, no `additionalneeds`
 - [x] Base API client class: shared session, URL building and auth headers, with `AuthClient` and `BookingClient` inheriting from it
-- [ ] Logging decorator on client methods: HTTP method, URL, status code and time taken
+- [x] Logging decorator on every request: HTTP method, URL, status code and time taken
 - [ ] `Content-Type` header checks
 - [ ] Response schema validation with pydantic
 - [ ] Partial update with `PATCH`: only the fields sent are changed

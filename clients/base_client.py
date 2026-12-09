@@ -1,5 +1,7 @@
 import requests
 
+from utils.log_request import log_request
+
 
 class BaseClient:
     """Shared request logic for all API clients: session, base URL and auth headers."""
@@ -12,6 +14,7 @@ class BaseClient:
             {"Content-Type": "application/json", "Accept": "application/json"}
         )
 
+    @log_request
     def _request(self, method: str, path: str, **kwargs) -> requests.Response:
         """Sends an HTTP request to path, relative to the base URL. Every client method goes through here."""
         url = self.base_url + path
