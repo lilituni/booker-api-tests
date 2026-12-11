@@ -18,6 +18,7 @@ It shows how I set up a maintainable test framework from scratch: a reusable API
 | **Auth** | Valid login returns a token. Invalid credentials (6 cases: empty, wrong username, wrong password, combinations) return no token; the 401 check is a known bug (`xfail`) | `tests/test_auth.py` |
 | **Validation** | Invalid values, missing fields and invalid dates must be rejected with 400 (currently known bugs, marked `xfail`). Valid edge values must be accepted and stored unchanged: a hyphenated name, an apostrophe, a zero price, `depositpaid: false`, a same-day and a one-night stay, and a booking without `additionalneeds`. An unknown field must not be stored | `tests/test_booking_validation.py` |
 | **Headers** | Every endpoint that returns a JSON body (get list, get one, create, update, login, failed login) labels it `Content-Type: application/json`. Error responses are pinned as plain text (an observation) | `tests/test_headers.py` |
+| **Schemas** | Every JSON response (get list, get one, create, update, login) matches a strict schema: all required fields present, exact types, no unknown fields. Nested objects, such as the booking dates, are validated too | `tests/test_schemas.py` |
 | **Framework** | Unit tests for the retry decorator: retries until success, raises after the last attempt, doesn't retry unexpected errors. Unit tests for the logging decorator: a request is logged with its method, URL and status; a failed request is logged as a warning and the error is re-raised | `tests/test_retry.py`, `tests/test_log_request.py` |
 
 ## Design
@@ -27,8 +28,10 @@ clients/base_client.py      Shared request logic: session, URLs, auth headers
 clients/auth_client.py      Login endpoint (/auth)
 clients/booking_client.py   Booking endpoints (/booking)
 data/bookings.py            Test data builder and the Booking class
+models/                     Response schemas (pydantic): the shape of every JSON response
 conftest.py                 Fixtures: setup and cleanup
 tests/                      What to check
+utils/assertions.py         Shared checks: Content-Type and response schemas
 utils/log_request.py        Logging decorator: method, URL, status and time of every request
 utils/retry.py              Retry decorator (unit-tested, not applied to API calls yet)
 ```
@@ -39,6 +42,7 @@ utils/retry.py              Retry decorator (unit-tested, not applied to API cal
 - **Session-scoped clients and token.** Created once per run, which keeps the suite fast. Bookings are function-scoped, so tests never share data.
 - **Unique test data.** `valid_booking(**overrides)` builds valid data with a unique name; tests override only the fields they care about. Check-in and check-out dates are relative to today, so the data never goes stale.
 - **Stored state, not just responses.** After update and delete calls, tests read the booking back to check what was actually saved.
+- **Strict response schemas.** `models/` describes the shape of every JSON response, based on the API documentation. The schemas are strict: a wrong type (`"150"` instead of `150`) or an unknown field fails the test. The raw JSON text is validated, so nothing is converted along the way.
 - **Own data only.** The API is public and resets regularly, so tests create the data they need and never rely on existing records.
 - **No secrets in the repo.** Credentials come from environment variables or a local `.env` file, which is git-ignored.
 
@@ -137,7 +141,7 @@ Restful Booker is a shared public practice API, so some important kinds of testi
 - [x] Base API client class: shared session, URL building and auth headers, with `AuthClient` and `BookingClient` inheriting from it
 - [x] Logging decorator on every request: HTTP method, URL, status code and time taken
 - [x] `Content-Type` header checks
-- [ ] Response schema validation with pydantic
+- [x] Response schema validation with pydantic
 - [ ] Partial update with `PATCH`: only the fields sent are changed
 - [ ] Idempotency: deleting the same booking twice
 - [ ] Filtering with query parameters
