@@ -172,7 +172,7 @@ def test_create_booking_with_unknown_field_does_not_store_it(create_booking):
         ), "Unknown field is created!"
 
 
-def test_create_booking_with_no_additionalneeds_is_accepted(create_booking):
+def test_create_booking_without_additionalneeds_is_accepted(create_booking):
     data = valid_booking()
     del data["additionalneeds"]
     response = create_booking(data)

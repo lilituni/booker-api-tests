@@ -16,7 +16,7 @@ It shows how I set up a maintainable test framework from scratch: a reusable API
 | **Update** | With a valid token, the response **and the saved data** change. Without a token or with an invalid one: 403, and the saved data stays unchanged | `tests/test_booking_crud.py` |
 | **Delete** | With a valid token, the booking is gone (404). Without a token or with an invalid one: 403, and the booking still exists | `tests/test_booking_crud.py` |
 | **Auth** | Valid login returns a token. Invalid credentials (6 cases: empty, wrong username, wrong password, combinations) return no token; the 401 check is a known bug (`xfail`) | `tests/test_auth.py` |
-| **Validation** | Invalid values, missing fields and invalid dates must be rejected with 400 (currently known bugs, marked `xfail`). Valid edge values must be accepted and stored unchanged: a hyphenated name, an apostrophe, a zero price, `depositpaid: false`, a same-day and a one-night stay, and a missing optional field. An unknown field must not be stored | `tests/test_booking_validation.py` |
+| **Validation** | Invalid values, missing fields and invalid dates must be rejected with 400 (currently known bugs, marked `xfail`). Valid edge values must be accepted and stored unchanged: a hyphenated name, an apostrophe, a zero price, `depositpaid: false`, a same-day and a one-night stay, and a booking without `additionalneeds`. An unknown field must not be stored | `tests/test_booking_validation.py` |
 | **Headers** | Every endpoint that returns a JSON body (get list, get one, create, update, login, failed login) labels it `Content-Type: application/json`. Error responses are pinned as plain text (an observation) | `tests/test_headers.py` |
 | **Framework** | Unit tests for the retry decorator: retries until success, raises after the last attempt, doesn't retry unexpected errors. Unit tests for the logging decorator: a request is logged with its method, URL and status; a failed request is logged as a warning and the error is re-raised | `tests/test_retry.py`, `tests/test_log_request.py` |
 
@@ -115,6 +115,7 @@ Rules the API documentation doesn't specify. The table shows the current behavio
 | Are decimal prices allowed? | Accepted, but the decimal part is lost (Bug 4) | `fraction_totalprice` |
 | Is a zero-night stay allowed? | Accepted and stored | `same_day_booking` |
 | Should unknown fields be ignored or rejected? | Ignored (200, not stored) | `test_create_booking_with_unknown_field_does_not_store_it` |
+| Is `additionalneeds` optional? The docs list it as a string and don't say. | Accepted without it, and returned without the field | `test_create_booking_without_additionalneeds_is_accepted` |
 
 ## Out of scope
 
