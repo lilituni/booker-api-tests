@@ -10,13 +10,15 @@ Why the framework is built the way it is, written in my own words.
 
 **In short:** "Tests say what to check; the client knows how to call the API. An API change means editing one file, not every test."
 
-## 2. Session scope for the client and token, function scope for bookings
+## 2. Session scope for the clients, function scope for the token and bookings
 
-**Decision:** `client` and `auth_token` are session-scoped. `create_booking` and `booking` are function-scoped.
+**Decision:** `client` and `auth_client` are session-scoped. `auth_token`, `create_booking` and `booking` are function-scoped.
 
-**Why:** The client and authentication are general, heavy things to set up, and many tests reuse them, so they are created once per run. A booking is specific to one test: if one booking were shared and one test deleted it, another test would fail.
+**Why:** The clients are general, heavy things to set up, and many tests reuse them, so they are created once per run. A booking is specific to one test: if one booking were shared and one test deleted it, another test would fail.
 
-**In short:** "Heavy shared setup runs once per session for speed; test data is created per test for isolation."
+The token used to be session-scoped too. During one run, the public API reset itself: booking IDs restarted from low numbers, and every request with the old token got `403 Forbidden`. The request logs made this visible. A token is state the server can invalidate, and a shared environment can do that at any time, so each test now gets a fresh token. That costs one extra request per test, in exchange for runs that don't break on a reset.
+
+**In short:** "Objects without server state are shared for speed; anything the server can change or invalidate, like tokens and test data, is created per test."
 
 ## 3. A factory fixture for every booking
 

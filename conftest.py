@@ -26,7 +26,7 @@ def auth_client() -> AuthClient:
     return AuthClient(BOOKER_BASE_URL)
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture
 def auth_token(auth_client: AuthClient) -> str:
     """Logs in once and returns a valid token for the whole session."""
     response = auth_client.auth(BOOKER_USERNAME, BOOKER_PASSWORD)
